@@ -96,7 +96,11 @@ function HatchedCover({ coverUrl, onDone }: Props) {
  */
 type ThumbBook = { title: string; coverUrl: string | null; art?: { small: string; large: string } | null; status: string }
 
-export function Thumb({ book, marks = true }: { book: ThumbBook; marks?: boolean }) {
+/**
+ * `priority` marks the one picture a screen is about (the book page's cover, the Desk's current book): it loads at
+ * once and ahead of everything else, because it's the largest paint and the cover flight lands on it.
+ */
+export function Thumb({ book, marks = true, priority = false }: { book: ThumbBook; marks?: boolean; priority?: boolean }) {
   const [artFailed, setArtFailed] = useState(false)
   const [state, setState] = useState<'waiting' | 'painted' | 'failed'>('waiting')
   const art = !artFailed && book.art
@@ -112,8 +116,9 @@ export function Thumb({ book, marks = true }: { book: ThumbBook; marks?: boolean
           alt=""
           // CORS mode, so the service worker caches a real response: an opaque one counts as ~7 MB of storage each.
           crossOrigin="anonymous"
-          loading="lazy"
-          decoding="async"
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : undefined}
+          decoding={priority ? 'auto' : 'async'}
           onError={() => setArtFailed(true)}
         />
       ) : (

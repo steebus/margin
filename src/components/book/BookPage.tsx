@@ -164,7 +164,7 @@ export function BookPage() {
 
       {/* The book's catalog entry: the cover, its status stamped across the corner, and the title at full size. */}
       <header className="book-head">
-        <div className="book-cover"><Thumb book={book} /></div>
+        <div className="book-cover"><Thumb book={book} priority /></div>
         <div className="book-state">
           <p key={book.status} className="stamp stamp-status" data-status={book.status}>{STAMP[book.status]}</p>
           {showProgress && (

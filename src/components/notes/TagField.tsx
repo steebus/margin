@@ -68,7 +68,7 @@ export function TagField({ entryId, tags }: { entryId: Id<'entries'>; tags: stri
           enterKeyHint="done"
           onChange={e => setWords(e.target.value)}
           // A comma ends a tag, as Enter does.
-          onKeyDown={e => { if (e.key === ',') { e.preventDefault(); add() } }}
+          onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === ',') { e.preventDefault(); add() } }}
         />
         <datalist id={listId}>
           {names?.filter(n => !tags.some(t => topicKey(t) === topicKey(n.name))).map(n => (

@@ -25,6 +25,14 @@ describe('flyCover', () => {
     expect(props.has('view-transition-name')).toBe(false)
   })
 
+  it('leaves the cover unnamed under reduced motion, so the page only crossfades', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('reduce') }))
+    const { props, tapped } = cellWith(true)
+    flyCover(tapped)
+    expect(props.has('view-transition-name')).toBe(false)
+    vi.unstubAllGlobals()
+  })
+
   it('does nothing for a book without a cover element', () => {
     expect(() => flyCover(cellWith(false).tapped)).not.toThrow()
   })

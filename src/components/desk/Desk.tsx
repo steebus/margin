@@ -94,13 +94,13 @@ export function Desk() {
 
       <section className="desk-reading stack" aria-labelledby="reading-heading">
         <h2 id="reading-heading" className="head">Reading</h2>
-        {current.length > 0 ? current.map(book => {
+        {current.length > 0 ? current.map((book, i) => {
           const logs = activity?.logs.find(l => l.readId === book.readId)?.logs ?? []
           const steps = progressSteps(logs, since, now, book.startedAt) ?? { points: [{ at: since, percent: book.percent }], opened: true, gained: 0 }
           const logged = steps.points.length - (steps.opened ? 1 : 0)
           return (
             <article key={book.readId} className="desk-book">
-              <Card book={book} />
+              <Card book={book} priority={i === 0} />
               <div className="desk-book-chart">
                 <p className="desk-book-head">
                   <span className="selected-title">{book.title}</span>

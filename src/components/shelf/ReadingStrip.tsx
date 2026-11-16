@@ -5,11 +5,11 @@ import { useBookHold } from '../book/BookActions'
 import { stripName } from '../../lib/stripName'
 import { Thumb } from '../thumb/Thumb'
 
-export function Card({ book }: { book: Book }) {
+export function Card({ book, priority = false }: { book: Book; priority?: boolean }) {
   const hold = useBookHold(book)
   return (
     <Link to="/books/$bookSlug" params={{ bookSlug: book.slug }} className="strip-card" aria-label={stripName(book)} {...hold} onClickCapture={e => { hold.onClickCapture(e); if (!e.defaultPrevented) flyCover(e.currentTarget) }}>
-      <Thumb book={book} marks={false} />
+      <Thumb book={book} marks={false} priority={priority} />
       <span className="strip-foot" aria-hidden="true">
         <span className="strip-sub">{book.format === 'audio' ? 'Audiobook' : book.author}</span>
         <span className="pct">{book.percent}%</span>

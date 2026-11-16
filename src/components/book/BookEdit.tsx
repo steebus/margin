@@ -143,7 +143,7 @@ function Form({ found }: { found: Found }) {
             placeholder="Add a topic"
             autoComplete="off"
             onChange={e => setWords(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); putOn() } }}
+            onKeyDown={e => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); putOn() } }}
           />
           <datalist id={listId}>
             {names?.filter(n => !n.reserved && !shown.some(s => topicKey(s) === topicKey(n.name))).map(n => <option key={n.name} value={n.name} />)}

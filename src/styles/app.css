@@ -19,6 +19,8 @@ svg { flex: none; }
 }
 .app ::selection { background: var(--biro); color: var(--paper); }
 .app :focus-visible { outline: 3px solid var(--biro); outline-offset: 2px; }
+/* A page's heading takes focus when the page changes (lib/routeMotion); it isn't a control, so it shows no ring. */
+.app h1[tabindex='-1']:focus { outline: none; }
 
 .sr-only {
   position: absolute;
@@ -442,7 +444,9 @@ p a { color: inherit; text-underline-offset: 3px; }
 .save-view { justify-self: start; padding-inline: 0; }
 .view-name { min-width: 0; min-height: 48px; padding: 8px 12px; border: var(--line) solid var(--ink); border-radius: 3px; background: transparent; color: var(--ink); font: inherit; }
 /* Long shelves stay quick: the browser skips laying out what's far off screen. */
-.catalog > .cell { content-visibility: auto; contain-intrinsic-size: auto 240px; background-color: var(--paper); }
+.catalog > .cell { background-color: var(--paper); }
+/* Cells below the first screenful skip rendering until they're near; the first ones render at once. */
+.catalog > .cell:nth-child(n + 13) { content-visibility: auto; contain-intrinsic-size: auto 240px; }
 @media (hover: hover) { .catalog > .cell:hover { background-image: linear-gradient(var(--soft), var(--soft)); } }
 .book-table tbody tr { content-visibility: auto; contain-intrinsic-size: auto 53px; }
 .pile-row { content-visibility: auto; contain-intrinsic-size: auto 45px; }
@@ -482,6 +486,26 @@ td a { display: inline-flex; align-items: center; min-height: 44px; color: inher
 /* The cover a shelf cell or the Desk's strip names on tap (lib/coverFlight) flies into this one. */
 .book-cover .thumb { view-transition-name: book-cover; }
 ::view-transition-group(book-cover) { animation-duration: 420ms; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
+/* Reduced motion: the cover doesn't fly across the screen (lib/coverFlight names nothing either); the page crossfades. */
+@media (prefers-reduced-motion: reduce) { .book-cover .thumb { view-transition-name: none; } }
+
+/* ---------- Page changes (lib/routeMotion picks the type) ---------- */
+/* The tab bar stays put while the page under it moves. */
+.tabs { view-transition-name: tabs; }
+/* Going deeper lays the new page over the old like a sheet slid onto the pile; Back slides it off again. Switching
+   tabs and filters keep the browser's crossfade. Reduced motion keeps the crossfade everywhere. */
+@media (prefers-reduced-motion: no-preference) {
+  html:active-view-transition-type(forward) {
+    &::view-transition-old(root) { animation: 300ms cubic-bezier(0.4, 0, 1, 1) both page-under; }
+    &::view-transition-new(root) { animation: 340ms cubic-bezier(0.2, 0.8, 0.2, 1) both page-over; }
+  }
+  html:active-view-transition-type(back) {
+    &::view-transition-old(root) { z-index: 1; animation: 280ms cubic-bezier(0.4, 0, 1, 1) both page-over reverse; }
+    &::view-transition-new(root) { animation: 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both page-under reverse; }
+  }
+}
+@keyframes page-over { from { translate: 100% 0; } }
+@keyframes page-under { to { translate: -24% 0; opacity: 0.4; } }
 .book-cover .thumb { border: var(--line) solid var(--ink); }
 .book-state { grid-area: state; display: grid; gap: 8px; justify-items: start; align-content: end; padding-bottom: 2px; }
 .book-name { grid-area: name; display: grid; gap: 10px; }
@@ -975,12 +999,41 @@ td a { display: inline-flex; align-items: center; min-height: 44px; color: inher
   color: var(--ink);
   overflow: visible;
 }
-.sheet::backdrop { background: rgb(0 0 0 / 0.45); }
+/* Scrolling inside the sheet, or on the dimmed page around it, never scrolls the page underneath. */
+.sheet:modal { overscroll-behavior: contain; }
+.sheet::backdrop { background: rgb(0 0 0 / 0.45); overflow: hidden; overscroll-behavior: contain; }
+/* The sheet slides up from the bottom edge and back down when it closes, however it's closed. `overlay` and
+   discrete `display` keep it in the top layer for the slide out; browsers without them just drop it. */
+.sheet, .sheet::backdrop {
+  opacity: 0;
+  transition-property: opacity, translate, display, overlay;
+  transition-duration: 240ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+  transition-behavior: allow-discrete;
+}
+.sheet { translate: 0 100%; }
+.sheet[open], .sheet[open]::backdrop {
+  opacity: 1;
+  transition-duration: 380ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+.sheet[open] { translate: 0 0; }
+@starting-style {
+  .sheet[open], .sheet[open]::backdrop { opacity: 0; }
+  .sheet[open] { translate: 0 100%; }
+}
+/* Reduced motion: the sheet fades in place instead of travelling. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet[open] { translate: none; }
+  @starting-style { .sheet[open] { translate: none; } }
+  .sheet, .sheet::backdrop, .sheet[open], .sheet[open]::backdrop { transition-duration: 150ms; }
+}
 .sheet-body {
   display: grid;
   gap: 14px;
   max-height: calc(100dvh - 24px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   border: var(--line) solid var(--ink);
   border-bottom: 0;
@@ -1077,7 +1130,6 @@ button.back { justify-self: start; padding: 0; border: 0; background: none; curs
   .btn:active, .action:active, .segments button:active, .strip-card:active, .cell:active { transform: none; }
   .tw-strike, .mark path, .mark-tick path { animation: none; }
   .theme-toggle:active { transform: none; }
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 120ms; }
 }
 
 /* The Desk side by side once there's room. The build merges same-width media blocks into the first one, so these

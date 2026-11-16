@@ -15,6 +15,7 @@ import { lazy, StrictMode, Suspense, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { watchThemeColor } from './lib/theme'
 import { watchForUpdates } from './lib/updates'
+import { transitionTypes } from './lib/routeMotion'
 import { routeTree } from './routeTree.gen'
 
 watchForUpdates()
@@ -34,7 +35,8 @@ function Backend({ children }: { children: ReactNode }) {
 const convex = FixtureBackend ? null : new ConvexReactClient(import.meta.env.VITE_CONVEX_URL as string)
 const router = createRouter({
   routeTree,
-  defaultViewTransition: true,
+  // Every page change is a view transition; lib/routeMotion picks its direction.
+  defaultViewTransition: { types: transitionTypes },
   defaultNotFoundComponent: NotFoundPage,
   defaultErrorComponent: ErrorPage,
 })

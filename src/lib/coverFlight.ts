@@ -9,7 +9,8 @@ export const COVER_FLIGHT = 'book-cover'
  */
 export function flyCover(tapped: Element, keepFor = 800) {
   const cover = tapped.querySelector<HTMLElement>('.thumb')
-  if (!cover) return
+  // Reduced motion: the cover doesn't fly. The page crossfades and the book page's cover has no name either.
+  if (!cover || globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
   cover.style.setProperty('view-transition-name', COVER_FLIGHT)
   setTimeout(() => cover.style.removeProperty('view-transition-name'), keepFor)
 }

@@ -2,7 +2,8 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useMutation } from 'convex/react'
 import { AnimatePresence, motion } from 'motion/react'
 import { BookOpen, X } from 'lucide-react'
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useSheet } from '../../lib/sheet'
 import { errorText, type Book } from '../../lib/books'
 import { useLongPress } from '../../lib/longPress'
 import { useQuery } from 'convex-helpers/react/cache/hooks'
@@ -21,33 +22,16 @@ export const useBookHold = (book: Book) => useLongPress(useContext(OpenActions).
 export const useOpenBookActions = () => useContext(OpenActions)
 
 function Sheet({ book, onClose, onLogged }: { book: Book; onClose: () => void; onLogged: (label: string) => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
+  const { ref, close } = useSheet(onClose)
   const [logging, setLogging] = useState(false)
   // The guide and the picture, which the shelf's list of books doesn't carry.
   const found = useQuery(api.library.bookBySlug, { slug: book.slug })
   const onPage = useRouterState({ select: st => st.location.pathname }) === `/books/${book.slug}`
 
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
-
+  // Esc, Back and a tap outside close it natively (lib/sheet); it slides away in CSS before it's unmounted.
   return (
-    <dialog
-      ref={ref}
-      className="sheet"
-      aria-labelledby="sheet-title"
-      onCancel={e => { e.preventDefault(); onClose() }}
-      // A tap on the dimmed page outside the sheet closes it.
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}
-    >
-      <motion.div
-        className="sheet-body"
-        initial={{ y: 40, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 520, damping: 34 }}
-      >
+    <dialog ref={ref} className="sheet" aria-labelledby="sheet-title">
+      <div className="sheet-body">
         <header className="sheet-head">
           <Thumb book={book} marks={false} />
           <div className="sheet-head-text">
@@ -55,10 +39,10 @@ function Sheet({ book, onClose, onLogged }: { book: Book; onClose: () => void; o
             <p className="where">{book.author}</p>
             {(book.status === 'reading' || book.status === 'paused') && <p className="pct">{book.percent}%</p>}
           </div>
-          <button type="button" className="theme-toggle" aria-label="Close" onClick={onClose}><X aria-hidden="true" strokeWidth={2.25} /></button>
+          <button type="button" className="theme-toggle" aria-label="Close" onClick={close}><X aria-hidden="true" strokeWidth={2.25} /></button>
         </header>
         <QuickActions book={book} logging={logging} onLog={() => setLogging(!logging)} />
-        {logging && book.status !== 'read' && <ProgressForm book={book} onSaved={onLogged} />}
+        {logging && book.status !== 'read' && <ProgressForm book={book} onSaved={label => { close(); onLogged(label) }} />}
         {!onPage && <Link to="/books/$bookSlug" params={{ bookSlug: book.slug }} className="btn"><BookOpen aria-hidden="true" strokeWidth={2.25} />Open the book</Link>}
         {found && (
           <>
@@ -72,11 +56,11 @@ function Sheet({ book, onClose, onLogged }: { book: Book; onClose: () => void; o
             </details>
             <details className="sheet-more">
               <summary>Delete</summary>
-              <DeleteBook book={book} notes={found.entries.length} onPage={onPage} onDone={onClose} />
+              <DeleteBook book={book} notes={found.entries.length} onPage={onPage} onDone={close} />
             </details>
           </>
         )}
-      </motion.div>
+      </div>
     </dialog>
   )
 }
@@ -131,7 +115,7 @@ export function BookActionsProvider({ children }: { children: ReactNode }) {
   return (
     <OpenActions.Provider value={setBook}>
       {children}
-      {book && <Sheet key={book.readId} book={book} onClose={() => setBook(null)} onLogged={label => { setBook(null); setLogged(label) }} />}
+      {book && <Sheet key={book.readId} book={book} onClose={() => setBook(null)} onLogged={setLogged} />}
       <AnimatePresence>
         {logged && (
           <motion.p

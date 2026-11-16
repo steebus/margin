@@ -1,4 +1,5 @@
-import { createRootRoute, Link, Outlet, useRouterState } from '@tanstack/react-router'
+import { createRootRoute, Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router'
+import { useEffect, useRef } from 'react'
 import { useConvexAuth } from 'convex/react'
 import { LampDesk, Library, NotebookPen, PenLine, UserRound, Waypoints } from 'lucide-react'
 import { BookActionsProvider } from '../components/book/BookActions'
@@ -6,6 +7,7 @@ import { OfflineLine } from '../components/offline/OfflineLine'
 import { SignIn } from '../components/settings/SignIn'
 import { FailureToast } from '../components/toast/FailureToast'
 import { hasSavedSignIn, useReplayOutbox } from '../lib/offline'
+import { focusNewPage } from '../lib/routeMotion'
 import { Opening } from '../components/opening/Opening'
 
 export const Route = createRootRoute({ component: Root })
@@ -24,9 +26,17 @@ function Root() {
   useReplayOutbox(isAuthenticated)
   // While Convex confirms a sign-in this device already holds, the shell opens on what the device remembers.
   const inside = isAuthenticated || (isLoading && hasSavedSignIn())
+  const main = useRef<HTMLElement>(null)
+  const router = useRouter()
+  // A new page (not a filter or a sheet in the address) takes focus once its transition has finished.
+  useEffect(() => router.subscribe('onResolved', ({ fromLocation, pathChanged }) => {
+    if (!fromLocation || !pathChanged) return
+    const transition = (document as Document & { activeViewTransition?: ViewTransition | null }).activeViewTransition
+    void (transition?.finished ?? Promise.resolve()).finally(() => focusNewPage(main.current))
+  }), [router])
   return (
     <div className="app">
-      <main className="page">
+      <main className="page" ref={main}>
         <div className="corner">
           {inside && (
             <Link to="/settings" className="theme-toggle" aria-label="Settings and account" title="Settings and account">

@@ -1,7 +1,8 @@
 import { Link } from '@tanstack/react-router'
 import { AnimatePresence, motion } from 'motion/react'
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useSheet } from '../../lib/sheet'
 import { useEntries } from '../../lib/offline'
 import { nextCard } from '../../lib/drawer-rules'
 import { Opening } from '../opening/Opening'
@@ -16,22 +17,11 @@ type Kind = (typeof kinds)[number]['id']
 
 /** The drawer, opened from Notes as a sheet over it (Steve, 2026-11-04: Explore took its tab). */
 export function DrawerSheet({ onClose }: { onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
+  const { ref, close } = useSheet(onClose)
   return (
-    <dialog
-      ref={ref}
-      className="sheet drawer-sheet"
-      aria-labelledby="drawer-title"
-      onCancel={e => { e.preventDefault(); onClose() }}
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}
-    >
+    <dialog ref={ref} className="sheet drawer-sheet" aria-labelledby="drawer-title">
       <div className="sheet-body">
-        <button type="button" className="theme-toggle drawer-close" aria-label="Close the drawer" onClick={onClose}><X aria-hidden="true" strokeWidth={2.25} /></button>
+        <button type="button" className="theme-toggle drawer-close" aria-label="Close the drawer" onClick={close}><X aria-hidden="true" strokeWidth={2.25} /></button>
         <Drawer />
       </div>
     </dialog>
