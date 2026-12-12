@@ -91,6 +91,20 @@ test('an audiobook is sent in seconds, and a book with no read record gets one',
   expect(writes(calls).find(c => c.query.includes('insert_user_book_read'))?.variables).toMatchObject({ id: 10, read: { progress_seconds: 250 } })
 })
 
+test('a review written in Margin goes to Hardcover as review_slate, which it accepts, never review_raw', async () => {
+  const calls = fakeHardcover()
+  const { t, as, readId } = await setup()
+  await as.mutation(api.library.setStatus, { readId, status: 'read' })
+  await as.mutation(api.library.saveReview, { readId, text: 'Sad and funny.\n\nThe van ends it.', rating: 4 })
+  await flushTimers(t.action(internal.hardcover.flush, {}))
+
+  const object = writes(calls).filter(c => c.query.includes('update_user_book(')).at(-1)?.variables.object
+  expect(object).not.toHaveProperty('review_raw')
+  expect(object.review_slate).toEqual([{ type: 'p', children: [{ text: 'Sad and funny.' }] }, { type: 'p', children: [{ text: 'The van ends it.' }] }])
+  expect(object.reviewed_at).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  expect(object.rating).toBe(4)
+})
+
 test('status and rating changes go to Hardcover, and finishing a book sends its finish date', async () => {
   const calls = fakeHardcover()
   const { t, as, readId } = await setup()

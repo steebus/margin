@@ -253,6 +253,18 @@ export function readFields(read: { status: string; percent: number; page?: numbe
   }
 }
 
+/**
+ * A review as Hardcover takes it. `review_raw` is read-only there: the words go in as `review_slate`, one Slate
+ * paragraph per block of text, with the day it was written.
+ */
+export function reviewFields(review: { text: string; at?: number }) {
+  const paragraphs = review.text.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean)
+  return {
+    review_slate: paragraphs.map(text => ({ type: 'p', children: [{ text }] })),
+    ...(review.at ? { reviewed_at: isoDay(review.at) } : {}),
+  }
+}
+
 /** One read's dates, exactly as Margin has them: a date cleared here is cleared there. */
 export const readingDates = (reading: { startedAt?: number; finishedAt?: number }) => ({
   started_at: isoDay(reading.startedAt) ?? null,

@@ -166,7 +166,7 @@ line numbers moving.
 | Id | Item | Evidence | Sure? | Size | Class | Status |
 |---|---|---|---|---|---|---|
 | H1 | **The two-minute pull can stall for good.** When a page comes back full (100 books or 100 journal rows changed since the cursor), the cursor is kept where it was, so the next run asks the same question and gets the same 100. The comment says "only move as far as what was actually seen"; the code doesn't move at all. Fix: ask for `updated_at`, and move the cursor to the newest one seen (or page with an offset until short). Triggered by a bulk change on Hardcover, or a long outage followed by a backlog. | `convex/hardcover.ts` `syncAll`, the `full` branch | Sure from the code; never seen live | M | D | **done 2026-11-12** (Steve's session, `fc61b14`: the cursor moves past a full page), see git log |
-| H2 | **A review cleared in Margin comes back.** `saveReview` deletes the review entry when the words are emptied, but the push only sends `review_raw` when there are words, so Hardcover keeps the old review and the next pull re-creates the entry. Fix needs care: sending `null` blindly could wipe a review written on Hardcover moments ago. Suggest a `reviewCleared` marker on the read, sent once. | `convex/library.ts` `saveReview`; `convex/hardcover.ts` `flush` (`review_raw`) and `saveBooks` (review block) | Sure from the code | M | D | ready |
+| H2 | **A review cleared in Margin comes back.** `saveReview` deletes the review entry when the words are emptied, but the push only sends `review_slate` when there are words, so Hardcover keeps the old review and the next pull re-creates the entry. Fix needs care: sending `null` blindly could wipe a review written on Hardcover moments ago. Suggest a `reviewCleared` marker on the read, sent once. | `convex/library.ts` `saveReview`; `convex/hardcover.ts` `flush` (`review_slate`) and `saveBooks` (review block) | Sure from the code | M | D | ready |
 | ~~H3~~ | **Done 2026-11-11 (run 37), see §7.** ~~An edited review can be put back by the pull.~~ | | | | | done |
 | ~~H4~~ | **Done 2026-11-11 (runs 41 and 42), see §7.** ~~Sync trouble is only visible in Settings.~~ | | | | | done |
 | H6 | **One pace for all callers, and honour `Retry-After`.** The pull, the hourly compare and the outbox each wait 4.5 s on their own, so together they can go three times the intended rate; a 429 always sleeps a flat 60 s. Check Hardcover's current published limits first (the "15" in SPEC was read from a header on 2026-11-02 with the window unknown) and write the real numbers into SPEC. | `pace`, `gql`, `syncAll`, `reconcile`, `flush` | Sure about the code; the limit itself needs checking | M | D | ready |
@@ -292,7 +292,7 @@ Newest first. One entry per run: date, what was assessed, what was done, how it 
 
 - **2026-11-12, run 61 (unattended; assess only).** Ground: `main` at `3e3c37a`, CI green (Vercel not checked, Q13). Nothing
   landed since run 60. Re-checked H2 against the code: still real (`saveReview` deletes the review entry, `flush` sends
-  `review_raw` only when there are words, `convex/hardcover.ts` ~609), so it stays `ready`, class D. Nothing else is both safe
+  `review_slate` only when there are words, `convex/hardcover.ts` ~609), so it stays `ready`, class D. Nothing else is both safe
   and small, so no code change. Verified: docs only. **Needs Steve:** the question under "Open" in §5 (H2, H6 or something
   else; real book and note counts for O2). Runs will keep assessing until it is answered.
 

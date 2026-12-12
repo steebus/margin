@@ -7,7 +7,7 @@ import { entryKey } from './lib/entryKey'
 import { askForReflection } from './lib/reflection'
 import { checkMilestones } from './milestones'
 import {
-  JOURNAL_FIELDS, journalObject, LIBRARY_QUERY, LISTS_QUERY, listsFingerprint, listSlug, mapJournal, mapSearch, mapUserBook, newUserBook, nextCursor, progressChanged, SEARCH_QUERY, progressFields, readFields, readingDates, statusId,
+  JOURNAL_FIELDS, journalObject, LIBRARY_QUERY, LISTS_QUERY, listsFingerprint, listSlug, mapJournal, mapSearch, mapUserBook, newUserBook, nextCursor, progressChanged, SEARCH_QUERY, progressFields, readFields, readingDates, reviewFields, statusId,
   type HardcoverJournal, type HardcoverList, type HardcoverUserBook, type SearchDocument,
 } from './lib/hardcover'
 import { enqueueEntry, enqueueRead, isStuck, retryDelayMs, stuckLabel } from './lib/outbox'
@@ -496,7 +496,7 @@ export const readState = internalQuery({
     const read = await ctx.db.get(readId)
     if (!read) return null
     const review = (await ctx.db.query('entries').withIndex('by_read', q => q.eq('readId', readId)).collect()).find(e => e.kind === 'review')
-    return { ...read, review: review?.text }
+    return { ...read, review: review ? { text: review.text, at: review.createdAt } : undefined }
   },
 })
 
@@ -606,7 +606,7 @@ export const flush = internalAction({
             await pace()
             const book = await gql<{ update_user_book: { error?: string } }>(
               'mutation($id: Int!, $object: UserBookUpdateInput!) { update_user_book(id: $id, object: $object) { id error } }',
-              { id: read.hardcoverUserBookId, object: { status_id: statusId(read.status), rating: read.rating ?? null, ...(read.review ? { review_raw: read.review } : {}) } },
+              { id: read.hardcoverUserBookId, object: { status_id: statusId(read.status), rating: read.rating ?? null, ...(read.review?.text.trim() ? reviewFields(read.review) : {}) } },
             )
             check(book.update_user_book, 'the book')
 

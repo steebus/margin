@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { authorFacts, countryOf, mapUserBook, slugify, type HardcoverUserBook } from './hardcover'
+import { authorFacts, countryOf, mapUserBook, reviewFields, slugify, type HardcoverUserBook } from './hardcover'
 
 const base: HardcoverUserBook = {
   id: 7,
@@ -92,4 +92,12 @@ test("an author's location becomes a country, with the US and UK named one way",
   expect(authorFacts({ gender_id: 9, location: null })).toEqual({})
   expect(authorFacts({ is_bipoc: true, is_lgbtq: false })).toEqual({ authorBipoc: true, authorLgbtq: false })
   expect(authorFacts({ is_bipoc: null })).toEqual({})
+})
+
+test('a review goes to Hardcover as Slate paragraphs, with the day it was written', () => {
+  expect(reviewFields({ text: 'First thought.\n\n  Second, longer.\n\n\n', at: Date.UTC(2026, 11, 1, 15) })).toEqual({
+    review_slate: [{ type: 'p', children: [{ text: 'First thought.' }] }, { type: 'p', children: [{ text: 'Second, longer.' }] }],
+    reviewed_at: '2026-12-01',
+  })
+  expect(reviewFields({ text: 'One line' })).toEqual({ review_slate: [{ type: 'p', children: [{ text: 'One line' }] }] })
 })

@@ -231,7 +231,7 @@ block one.
   private note, without the question. Imports never ask.
 - **Reviewing a finished book** has its own page, `/books/:bookSlug/review`, opened on finishing from the book page and
   reachable from any finished book. It holds the rating and the review beside the book's notes and buddy talk. Both go to
-  Hardcover with the book's next push (`rating`, `review_raw`), and a review edited on Hardcover still comes back.
+  Hardcover with the book's next push (`rating`, and the words as `review_slate` paragraphs: `review_raw` is read-only there), and a review edited on Hardcover still comes back.
 - **Progress** is logged by page, by hours and minutes, or by percent, remembered per book. The exact place is what
   goes to Hardcover. Logging the last page marks the book finished.
 

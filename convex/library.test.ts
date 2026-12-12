@@ -306,7 +306,7 @@ test('a review keeps its words and stars, is found again by a sync, and waits fo
   expect(found?.entries.filter(e => e.kind === 'review').map(e => e.text)).toEqual(['Loved it, twice.'])
   expect(found?.book.rating).toBe(5)
   expect((await t.run(ctx => ctx.db.query('hardcoverOutbox').collect())).filter(r => r.kind === 'read')).toHaveLength(1)
-  expect((await t.query(internal.hardcover.readState, { readId: finished.readId }))?.review).toBe('Loved it, twice.')
+  expect((await t.query(internal.hardcover.readState, { readId: finished.readId }))?.review?.text).toBe('Loved it, twice.')
 
   // Hardcover sending the review back updates this one rather than adding a second.
   await t.mutation(internal.hardcover.saveBooks, { userId, items: [item(2, { status: 'read', review: { text: 'Edited on Hardcover' } })], update: true })
