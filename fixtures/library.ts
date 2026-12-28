@@ -156,6 +156,7 @@ export async function seed(ctx: MutationCtx, now: number): Promise<Id<'users'>> 
       ...(i % 3 === 0 ? { artSmallUrl: drawing(i), artLargeUrl: drawing(i) } : {}),
       ...(book.authors.length ? { authorGender: r() < 0.5 ? 'woman' : 'man', authorCountry: COUNTRIES[i % COUNTRIES.length] } : {}),
       ...(i % 4 === 0 ? { authorBipoc: r() < 0.5 } : {}),
+      ...(i % 5 === 0 ? { authorLgbtq: i % 10 === 0 } : {}),
     })
 
     const percent = book.status === 'read' ? 100 : book.status === 'tbr' ? 0 : book.percent ?? 0

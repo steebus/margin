@@ -3,7 +3,7 @@ import { useMutation } from 'convex/react'
 import { useState } from 'react'
 import { api } from '../../../convex/_generated/api'
 import { errorText, type Status } from '../../lib/books'
-import { savedFilter, type ShelfSearch } from '../../lib/shelf'
+import { isNarrowed, savedFilter, type ShelfSearch } from '../../lib/shelf'
 
 /** Keeps a search and filter as a smart shelf of its own (SPEC 3.1). Only offered once there's something to keep. */
 export function SaveView({ search, status }: { search: ShelfSearch; status?: Status }) {
@@ -12,7 +12,7 @@ export function SaveView({ search, status }: { search: ShelfSearch; status?: Sta
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
-  if (!search.q && !search.format && !search.rating && !search.genre) return null
+  if (!isNarrowed(search)) return null
   if (!open) return <button type="button" className="text-link save-view" onClick={() => setOpen(true)}>Save this as a shelf</button>
   const save = async () => {
     setError(null)

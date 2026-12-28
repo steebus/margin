@@ -56,13 +56,56 @@ export function sortBooks(books: Book[], sort: SortId = 'recent', dir?: Dir) {
   })
 }
 
-export type Filters = { q?: string; format?: string; rating?: string; genre?: string }
+/** How far back "finished in the last…" looks, in months. */
+export const FINISHED_WITHIN = {
+  '1m': { label: 'Last month', months: 1 },
+  '3m': { label: 'Last 3 months', months: 3 },
+  '6m': { label: 'Last 6 months', months: 6 },
+  '12m': { label: 'Last 12 months', months: 12 },
+} as const
+export type FinishedWithin = keyof typeof FINISHED_WITHIN
+const YES_NO = ['yes', 'no', 'unknown'] as const
+type YesNo = (typeof YES_NO)[number]
+export const GENDERS = { woman: 'Women', man: 'Men', 'non-binary': 'Non-binary', unknown: 'Not recorded' } as const
+export type Gender = keyof typeof GENDERS
 
-export function filterBooks(books: Book[], { q, format, rating, genre }: Filters) {
+export type Filters = {
+  q?: string; format?: string; rating?: string; genre?: string
+  review?: 'none' | 'written'; finished?: FinishedWithin
+  // About the first author, as Hardcover records them. 'unknown' is where it has nothing, which is never a no.
+  gender?: Gender; bipoc?: YesNo; lgbtq?: YesNo; country?: string
+}
+
+/** Every filter but the search words, all cleared: what's counted on the View button, and what Clear puts back. */
+export const NO_FILTERS = {
+  format: undefined, rating: undefined, genre: undefined, review: undefined, finished: undefined,
+  gender: undefined, bipoc: undefined, lgbtq: undefined, country: undefined,
+} satisfies Record<Exclude<keyof Filters, 'q'>, undefined>
+export const countFilters = (f: Filters) => (Object.keys(NO_FILTERS) as (keyof typeof NO_FILTERS)[]).filter(k => f[k]).length
+export const isNarrowed = (f: Filters) => !!f.q || countFilters(f) > 0
+
+/** Midnight UTC this many months ago, as finish dates are kept. The 31st falls back to a shorter month's last day. */
+function monthsBefore(now: number, months: number) {
+  const d = new Date(now)
+  const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months + 1, 0)).getUTCDate()
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - months, Math.min(d.getUTCDate(), last))
+}
+
+const yesNo = (value: boolean | null): YesNo => (value === null ? 'unknown' : value ? 'yes' : 'no')
+
+export function filterBooks(books: Book[], { q, format, rating, genre, review, finished, gender, bipoc, lgbtq, country }: Filters, now = Date.now()) {
+  const since = finished && monthsBefore(now, FINISHED_WITHIN[finished].months)
   const words = q?.trim().toLowerCase().split(/\s+/).filter(Boolean) ?? []
   return books.filter(b => {
     if (format && b.format !== format) return false
     if (genre && !b.genres.includes(genre)) return false
+    if (review && b.reviewed !== (review === 'written')) return false
+    // Any time through counts, so a book finished in spring and being read again now is still one finished.
+    if (since && !b.readings.some(r => r.finishedAt && r.finishedAt >= since)) return false
+    if (gender && (b.authorGender ?? 'unknown') !== gender) return false
+    if (bipoc && yesNo(b.authorBipoc) !== bipoc) return false
+    if (lgbtq && yesNo(b.authorLgbtq) !== lgbtq) return false
+    if (country && (b.authorCountry ?? 'unknown') !== country) return false
     if (rating === 'none' ? b.rating !== null : rating && (b.rating ?? 0) < Number(rating)) return false
     if (!words.length) return true
     const text = `${b.title} ${b.author} ${b.genres.join(' ')}`.toLowerCase()
@@ -141,6 +184,8 @@ export function groupBooks(books: Book[], group: GroupId) {
 
 export const genresIn = (books: Book[]) => [...new Set(books.flatMap(b => b.genres))].sort((a, b) => a.localeCompare(b))
 
+export const countriesIn = (books: Book[]) => [...new Set(books.flatMap(b => b.authorCountry ?? []))].sort((a, b) => a.localeCompare(b))
+
 const sortIds = Object.keys(SORTS) as [SortId, ...SortId[]]
 const groupIds = Object.keys(GROUPS) as [GroupId, ...GroupId[]]
 
@@ -152,6 +197,12 @@ export const shelfSearch = z.object({
   format: caught(z.string()),
   rating: caught(z.string()),
   genre: caught(z.string()),
+  review: caught(z.enum(['none', 'written'])),
+  finished: caught(z.enum(Object.keys(FINISHED_WITHIN) as [FinishedWithin, ...FinishedWithin[]])),
+  gender: caught(z.enum(Object.keys(GENDERS) as [Gender, ...Gender[]])),
+  bipoc: caught(z.enum(YES_NO)),
+  lgbtq: caught(z.enum(YES_NO)),
+  country: caught(z.string()),
   view: caught(z.enum(['catalog', 'table'])),
   group: caught(z.enum([...groupIds, 'none'])),
 })

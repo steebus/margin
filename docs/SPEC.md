@@ -56,7 +56,9 @@ Build order is in `PLAN.md`.
 - **Metadata** comes from Hardcover (cover, authors, year, pages, subjects, ISBNs). A book Hardcover lacks isn't
   added (Steve, 2026-11-10).
 - **Filter/sort** on any of these fields plus topics. Filters can be saved as
-  shelves ("smart shelves").
+  shelves ("smart shelves"). That includes whether it has a review, how recently it was finished, and the first
+  author's gender, country, and whether they're BIPOC or LGBTQ, as Hardcover records them; "Not recorded" is its own
+  answer, never a no (Steve, 2026-12-28).
 
 ### 3.2 Notes, excerpts, summaries
 These are one kind of record, an **entry**, with a `kind`:
@@ -430,7 +432,7 @@ they open over their parent, and Back closes them.
 
 ```
 /                                   Desk
-/shelves                            every shelf, separated by status; ?q=&sort=&dir=&format=&rating=&genre=&view=catalog|table
+/shelves                            every shelf, separated by status; ?q=&sort=&dir=&format=&rating=&genre=&review=none|written&finished=1m|3m|6m|12m&gender=&bipoc=yes|no|unknown&lgbtq=yes|no|unknown&country=&view=catalog|table
 /shelves/:shelfSlug                 a status shelf (reading, paused, tbr, read, stopped), a list, or a saved filter; the same, plus ?group=
 /pile                               every finished book stacked by date, with notes down the side
 /notes                              all notes and reflections, by book; ?q=&kind=

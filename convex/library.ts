@@ -18,9 +18,11 @@ export const myBooks = query({
     const userId = await getAuthUserId(ctx)
     if (!userId) return []
     const reads = await ctx.db.query('reads').withIndex('by_user_status', q => q.eq('userId', userId)).collect()
+    const reviews = await ctx.db.query('entries').withIndex('by_user_kind', q => q.eq('userId', userId).eq('kind', 'review')).collect()
+    const reviewed = new Set(reviews.filter(e => e.text.trim()).map(e => e.readId))
     const books = await Promise.all(reads.map(async read => {
       const work = await ctx.db.get(read.workId)
-      return work && toBook(read, work)
+      return work && { ...toBook(read, work), reviewed: reviewed.has(read._id) }
     }))
     return books.filter(book => book !== null)
   },
@@ -110,7 +112,7 @@ export const bookBySlug = query({
     const note = await waitingNote(ctx, read._id)
     const guide = await guideFor(ctx, work._id)
     return {
-      book: toBook(read, work),
+      book: { ...toBook(read, work), reviewed: entries.some(e => e.kind === 'review' && !!e.text.trim()) },
       // As Hardcover has it, so the edit page can show what a correction replaces and put it back.
       edits: read.edits ?? null,
       original: { title: work.title, authors: work.authors, pages: work.pages ?? null, year: work.year ?? null, genres: genresOf(work.tags, work.subjects) },

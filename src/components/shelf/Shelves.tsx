@@ -4,7 +4,7 @@ import { useQuery } from 'convex-helpers/react/cache/hooks'
 import { ArrowLeft, ChartColumn, Layers, Plus } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import { useBooks } from '../../lib/offline'
-import { filterBooks, groupBooks, mergeSearch, parseSaved, SHELVES, sortBooks, type GroupId, type ShelfSearch } from '../../lib/shelf'
+import { filterBooks, groupBooks, isNarrowed, mergeSearch, NO_FILTERS, parseSaved, SHELVES, sortBooks, type GroupId, type ShelfSearch } from '../../lib/shelf'
 import { BookTable, Catalog, type Size } from './BookList'
 import { ReadingStrip } from './ReadingStrip'
 import { SaveView } from './SaveView'
@@ -39,7 +39,7 @@ export function Shelves() {
   const [size, setSize] = useCatalogSize()
   const onChange = (patch: Partial<ShelfSearch>) => navigate({ search: prev => ({ ...prev, ...patch }), replace: true })
 
-  const narrowed = !!(search.q || search.format || search.rating || search.genre)
+  const narrowed = isNarrowed(search)
   const shown = sortBooks(filterBooks(books ?? [], search), search.sort, search.dir)
 
   return (
@@ -69,7 +69,7 @@ export function Shelves() {
           </div>
           <ShelfTools search={search} onChange={onChange} books={books} size={size} onSize={setSize} />
           <SaveView search={search} />
-          {shown.length === 0 && <NoMatch onClear={() => onChange({ q: undefined, format: undefined, rating: undefined, genre: undefined })} />}
+          {shown.length === 0 && <NoMatch onClear={() => onChange({ q: undefined, ...NO_FILTERS })} />}
           {SHELVES.map(shelf => {
             const all = shown.filter(b => b.status === shelf.status)
             if (!all.length) return null
@@ -163,7 +163,7 @@ export function Shelf() {
           {saved
             ? <button type="button" className="text-link save-view" onClick={() => { void removeView({ id: list!.id }); void navigate({ to: '/shelves' }) }}>Delete this saved shelf</button>
             : status && <SaveView search={search} status={status.status} />}
-          {shown.length === 0 && (here.length ? <NoMatch onClear={() => onChange({ q: undefined, format: undefined, rating: undefined, genre: undefined })} /> : <p>Nothing on this shelf yet.</p>)}
+          {shown.length === 0 && (here.length ? <NoMatch onClear={() => onChange({ q: undefined, ...NO_FILTERS })} /> : <p>Nothing on this shelf yet.</p>)}
           {group === 'none'
             ? shown.length > 0 && <List books={shown} search={search} size={size} onChange={onChange} />
             : groupBooks(shown, group).map(g => (

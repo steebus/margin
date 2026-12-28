@@ -180,6 +180,7 @@ export default defineSchema({
   })
     .index('by_read', ['readId', 'createdAt'])
     .index('by_user', ['userId', 'createdAt'])
+    .index('by_user_kind', ['userId', 'kind'])
     .index('by_user_origin_key', ['userId', 'originKey'])
     .index('by_user_journal', ['userId', 'hardcoverJournalId'])
     .searchIndex('search_text', { searchField: 'text', filterFields: ['userId', 'kind'] }),

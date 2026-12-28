@@ -1,11 +1,12 @@
 import { expect, test } from 'vitest'
 import type { Book } from './books'
-import { dateOf, daysToRead, filterBooks, groupBooks, mergeSearch, parseSaved, savedFilter, sortBooks } from './shelf'
+import { countFilters, dateOf, daysToRead, filterBooks, groupBooks, isNarrowed, mergeSearch, parseSaved, savedFilter, sortBooks } from './shelf'
 
 const day = (text: string) => Date.parse(text)
 const book = (over: Partial<Book>) => ({
   title: 'A', author: 'Ann Lee', status: 'read', format: 'print', rating: null, pages: null, published: null, subjects: [], genres: [],
-  addedAt: null, startedAt: null, finishedAt: null, ...over,
+  addedAt: null, startedAt: null, finishedAt: null, readings: [], reviewed: false,
+  authorGender: null, authorCountry: null, authorBipoc: null, authorLgbtq: null, ...over,
 }) as Book
 
 test('a shelf sorts by date finished or added, and keeps books with no date last', () => {
@@ -45,6 +46,45 @@ test('search matches every word across title, author and genre, and filters narr
   expect(filterBooks(books, { genre: 'Classics' }).map(b => b.title)).toEqual(['Emma'])
 })
 
+test('finished in the last 12 months with no review', () => {
+  const now = day('2026-12-28T15:00:00Z')
+  const done = (title: string, at: string, reviewed = false) => book({ title, reviewed, readings: [{ finishedAt: day(at) }] })
+  const books = [
+    done('Edge', '2025-12-28'), done('Too old', '2025-12-27'), done('Reviewed', '2026-06-01', true), done('Recent', '2026-06-01'),
+    book({ title: 'Reading again', status: 'reading', readings: [{ finishedAt: day('2026-02-01') }, { startedAt: day('2026-12-01') }] }),
+    book({ title: 'No date' }),
+  ]
+  const titles = (f: Parameters<typeof filterBooks>[1], at = now) => filterBooks(books, f, at).map(b => b.title)
+  expect(titles({ finished: '12m', review: 'none' })).toEqual(['Edge', 'Recent', 'Reading again'])
+  expect(titles({ review: 'written' })).toEqual(['Reviewed'])
+  // Six months before 31 August is the end of February, not 3 March.
+  expect(filterBooks([done('Feb', '2026-02-28')], { finished: '6m' }, day('2026-08-31')).length).toBe(1)
+})
+
+test('author details filter on what Hardcover records, and unknown is never a no', () => {
+  const books = [
+    book({ title: 'Yes', authorBipoc: true, authorLgbtq: true, authorGender: 'woman', authorCountry: 'Nigeria' }),
+    book({ title: 'No', authorBipoc: false, authorLgbtq: false, authorGender: 'man', authorCountry: 'Japan' }),
+    book({ title: 'Unknown' }),
+  ]
+  const titles = (f: Parameters<typeof filterBooks>[1]) => filterBooks(books, f).map(b => b.title)
+  for (const key of ['bipoc', 'lgbtq'] as const) {
+    expect(titles({ [key]: 'yes' })).toEqual(['Yes'])
+    expect(titles({ [key]: 'no' })).toEqual(['No'])
+    expect(titles({ [key]: 'unknown' })).toEqual(['Unknown'])
+  }
+  expect(titles({ gender: 'woman' })).toEqual(['Yes'])
+  expect(titles({ gender: 'unknown' })).toEqual(['Unknown'])
+  expect(titles({ country: 'Japan' })).toEqual(['No'])
+  expect(titles({ country: 'unknown' })).toEqual(['Unknown'])
+})
+
+test('every filter counts towards the badge, and the search words narrow without counting', () => {
+  expect(countFilters({ q: 'x', review: 'none', finished: '12m', lgbtq: 'yes' })).toBe(3)
+  expect(isNarrowed({ q: 'x' })).toBe(true)
+  expect(isNarrowed({})).toBe(false)
+})
+
 test('groups read newest first, and books missing the fact go last', () => {
   const books = [
     book({ title: 'A', finishedAt: day('2023-05-02') }),
@@ -69,6 +109,7 @@ test('a smart shelf keeps its filter and status, and the URL can still override 
   const saved = parseSaved(savedFilter({ genre: 'Horror', sort: 'rating' }, 'read'))
   expect(saved).toMatchObject({ genre: 'Horror', sort: 'rating', status: 'read' })
   expect(mergeSearch(saved, { sort: 'title', q: undefined })).toMatchObject({ genre: 'Horror', sort: 'title' })
+  expect(parseSaved(savedFilter({ review: 'none', finished: '12m', bipoc: 'yes' }, 'read'))).toMatchObject({ review: 'none', finished: '12m', bipoc: 'yes', status: 'read' })
   expect(parseSaved('not json')).toEqual({})
   expect(parseSaved('{"sort":"nonsense","status":"nonsense"}')).toEqual({ sort: undefined, status: undefined })
 })

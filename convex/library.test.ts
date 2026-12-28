@@ -57,6 +57,27 @@ test('a slug never changes on re-import, though other facts update', async () =>
   expect(book).toMatchObject({ slug: 'book-1', title: 'New title' })
 })
 
+test('a book knows whether this reader has reviewed it', async () => {
+  const t = setup()
+  const { userId, as } = await reader(t)
+  const sam = await reader(t, 'Sam')
+  const read = { status: 'read' as const, percent: 100 }
+  await t.mutation(internal.hardcover.saveBooks, { userId, items: [item(1, { ...read, review: { text: 'From Hardcover.' } }), item(2, read)] })
+  await t.mutation(internal.hardcover.saveBooks, { userId: sam.userId, items: [item(1, { ...read, hardcoverUserBookId: 99 })] })
+  const reviewed = async (who = as) => (await who.query(api.library.myBooks, {})).map(b => [b.slug, b.reviewed])
+  expect(await reviewed()).toEqual([['book-1', true], ['book-2', false]])
+  expect(await reviewed(sam.as)).toEqual([['book-1', false]])
+
+  const second = (await as.query(api.library.myBooks, {}))[1].readId
+  await as.mutation(api.entries.addEntry, { readId: second, kind: 'note', text: 'A note is not a review.' })
+  expect((await reviewed())[1]).toEqual(['book-2', false])
+  await as.mutation(api.library.saveReview, { readId: second, text: 'Good.', rating: null })
+  expect((await reviewed())[1]).toEqual(['book-2', true])
+  expect((await as.query(api.library.bookBySlug, { slug: 'book-2' }))?.book.reviewed).toBe(true)
+  await as.mutation(api.library.saveReview, { readId: second, text: '', rating: null })
+  expect((await reviewed())[1]).toEqual(['book-2', false])
+})
+
 test('readers share a work but never see or change each other\'s reads', async () => {
   const t = setup()
   const steve = await reader(t, 'Steve')
