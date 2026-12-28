@@ -125,7 +125,7 @@ export async function seed(ctx: MutationCtx, now: number): Promise<Id<'users'>> 
 
   const booker = await ctx.db.insert('shelves', { userId, slug: 'prize-longlist', name: 'Prize longlist', hardcoverListId: 501 })
   const lent = await ctx.db.insert('shelves', { userId, slug: 'lent-out', name: 'Lent out', hardcoverListId: 502 })
-  await ctx.db.insert('shelves', { userId, slug: 'five-star-audio', name: 'Loved, by ear', filter: JSON.stringify({ format: 'audio', rating: 4, status: 'read' }) })
+  await ctx.db.insert('shelves', { userId, slug: 'five-star-audio', name: 'Loved, by ear', filter: JSON.stringify({ format: 'audio', rating: '4', status: 'read' }) })
 
   const people = new Map<string, Id<'people'>>()
   for (const name of ['Marguerite', '@slowpages']) {

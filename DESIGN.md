@@ -244,6 +244,9 @@ Five ruled cells on the Desk, each with a 26px icon over a gothic label. The exp
 - **Style:** 2px ink rule, transparent fill, 3px radius, 48px minimum. Typed text is reader voice in biro; the placeholder is Courier at 0.7 opacity.
 - **Focus:** The shared 3px outline at 2px offset.
 
+### Filter Chips
+A filter in force is a ruled chip: its name in gothic, what it does in serif, and a cross to take it off. A dashed chip adds one. Both open one panel, a bottom sheet on a phone and a ruled panel under its button from 700px, that asks what to filter by and then which, with the number of books beside each answer. Round boxes take one answer, square ones several. A new chip swings in like a tag on its string.
+
 ### Navigation
 Four equal gothic cells with icons, separated by rules. The current tab inverts to solid ink. It is fixed at the bottom on mobile (60px, safe-area aware) and static at the top from 900px (52px, icon beside label).
 

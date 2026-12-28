@@ -58,7 +58,9 @@ Build order is in `PLAN.md`.
 - **Filter/sort** on any of these fields plus topics. Filters can be saved as
   shelves ("smart shelves"). That includes whether it has a review, how recently it was finished, and the first
   author's gender, country, and whether they're BIPOC or LGBTQ, as Hardcover records them; "Not recorded" is its own
-  answer, never a no (Steve, 2026-12-28).
+  answer, never a no (Steve, 2026-12-28). Filters are chips under the search bar, added one at a time from a picker, in
+  the manner of Notion's filter builder (Steve, 2026-12-28). In the URL, genre, format, gender and country take several
+  answers as `Horror|Fantasy`, or everything but them as `!Horror`; an empty value takes off one a saved shelf had.
 
 ### 3.2 Notes, excerpts, summaries
 These are one kind of record, an **entry**, with a `kind`:

@@ -66,23 +66,90 @@ export const FINISHED_WITHIN = {
 export type FinishedWithin = keyof typeof FINISHED_WITHIN
 const YES_NO = ['yes', 'no', 'unknown'] as const
 type YesNo = (typeof YES_NO)[number]
-export const GENDERS = { woman: 'Women', man: 'Men', 'non-binary': 'Non-binary', unknown: 'Not recorded' } as const
-export type Gender = keyof typeof GENDERS
+const NOT_RECORDED = 'Not recorded'
+const FORMATS: Record<string, string> = { print: 'Print', ebook: 'Ebook', audio: 'Audiobook' }
+const GENDERS: Record<string, string> = { woman: 'Women', man: 'Men', 'non-binary': 'Non-binary', unknown: NOT_RECORDED }
+const RATINGS: Record<string, string> = { 5: '5 stars', 4: '4 stars and up', 3: '3 stars and up', 2: '2 stars and up', none: 'Not rated' }
+const REVIEWS: Record<string, string> = { none: 'Not written', written: 'Written' }
+const YES_NO_LABELS: Record<string, string> = { yes: 'Yes', no: 'No', unknown: NOT_RECORDED }
 
+// Empty is a filter taken off a saved shelf: in the URL it outranks what was saved, where leaving it out wouldn't.
 export type Filters = {
-  q?: string; format?: string; rating?: string; genre?: string
-  review?: 'none' | 'written'; finished?: FinishedWithin
+  q?: string; rating?: string
+  review?: 'none' | 'written' | ''; finished?: FinishedWithin | ''
+  // One or several, in parsePick's grammar.
+  format?: string; genre?: string
   // About the first author, as Hardcover records them. 'unknown' is where it has nothing, which is never a no.
-  gender?: Gender; bipoc?: YesNo; lgbtq?: YesNo; country?: string
+  gender?: string; country?: string; bipoc?: YesNo | ''; lgbtq?: YesNo | ''
+}
+export type FilterKey = Exclude<keyof Filters, 'q'>
+
+export type Picked = { not: boolean; values: string[] }
+/** Several answers in one value: "Horror|Fantasy" is either of them, and "!Horror" is anything but. */
+export const parsePick = (raw: string | undefined): Picked =>
+  ({ not: !!raw?.startsWith('!'), values: raw?.replace(/^!/, '').split('|').filter(Boolean) ?? [] })
+export const formatPick = ({ not, values }: Picked) => (values.length ? `${not ? '!' : ''}${values.join('|')}` : undefined)
+const picked = (raw: string | undefined, has: string[]) => {
+  const { not, values } = parsePick(raw)
+  return !values.length || values.some(v => has.includes(v)) !== not
 }
 
-/** Every filter but the search words, all cleared: what's counted on the View button, and what Clear puts back. */
-export const NO_FILTERS = {
-  format: undefined, rating: undefined, genre: undefined, review: undefined, finished: undefined,
-  gender: undefined, bipoc: undefined, lgbtq: undefined, country: undefined,
-} satisfies Record<Exclude<keyof Filters, 'q'>, undefined>
-export const countFilters = (f: Filters) => (Object.keys(NO_FILTERS) as (keyof typeof NO_FILTERS)[]).filter(k => f[k]).length
-export const isNarrowed = (f: Filters) => !!f.q || countFilters(f) > 0
+type Spec = {
+  label: string
+  group: 'Reading' | 'Book' | 'Author'
+  /** Takes several answers, and "is not". */
+  many?: boolean
+  /** The answers there are, or for facts that vary with the library, the ones these books hold. */
+  options: Record<string, string> | ((book: Book) => string[])
+}
+/** Every filter there is, in the order the picker lists them. */
+export const FILTERS: Record<FilterKey, Spec> = {
+  finished: { label: 'Finished', group: 'Reading', options: Object.fromEntries(Object.entries(FINISHED_WITHIN).map(([id, f]) => [id, f.label])) },
+  review: { label: 'Review', group: 'Reading', options: REVIEWS },
+  rating: { label: 'Rating', group: 'Reading', options: RATINGS },
+  genre: { label: 'Genre', group: 'Book', many: true, options: b => b.genres },
+  format: { label: 'Format', group: 'Book', many: true, options: FORMATS },
+  gender: { label: 'Author’s gender', group: 'Author', many: true, options: GENDERS },
+  bipoc: { label: 'BIPOC author', group: 'Author', options: YES_NO_LABELS },
+  lgbtq: { label: 'LGBTQ author', group: 'Author', options: YES_NO_LABELS },
+  country: { label: 'Author from', group: 'Author', many: true, options: b => [b.authorCountry ?? 'unknown'] },
+}
+export const FILTER_KEYS = Object.keys(FILTERS) as FilterKey[]
+export const FILTER_GROUPS = ['Reading', 'Book', 'Author'] as const
+
+export const activeFilters = (f: Filters) => FILTER_KEYS.filter(k => f[k])
+export const isNarrowed = (f: Filters) => !!f.q || activeFilters(f).length > 0
+/** Every filter but the search words, all cleared. */
+export const NO_FILTERS = Object.fromEntries(FILTER_KEYS.map(k => [k, undefined])) as Record<FilterKey, undefined>
+
+const answerLabel = (key: FilterKey, value: string) => {
+  const { options } = FILTERS[key]
+  return (typeof options === 'function' ? undefined : options[value]) ?? (value === 'unknown' ? NOT_RECORDED : value)
+}
+
+/** A filter in words, for its chip: "Horror or Fantasy", "not Horror", "Horror, Fantasy and 2 more". */
+export function describeFilter(key: FilterKey, raw: string) {
+  if (!FILTERS[key].many) return answerLabel(key, raw)
+  const { not, values } = parsePick(raw)
+  const names = values.map(v => answerLabel(key, v))
+  const words = names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' or ')
+  return not ? `not ${words}` : words
+}
+
+/**
+ * The answers one filter offers, each with how many books it would leave given the other filters. Genres and countries
+ * come from the books, commonest first, and one that's chosen stays listed even when no book has it.
+ */
+export function filterOptions(books: Book[], search: Filters, key: FilterKey, now = Date.now()) {
+  const { options, many } = FILTERS[key]
+  const others = filterBooks(books, { ...search, [key]: undefined }, now)
+  const count = (value: string) => filterBooks(others, { [key]: value }, now).length
+  if (typeof options !== 'function') return Object.keys(options).map(value => ({ value, label: options[value], count: count(value) }))
+  const chosen = many ? parsePick(search[key]).values : []
+  return [...new Set([...books.flatMap(options), ...chosen])]
+    .map(value => ({ value, label: answerLabel(key, value), count: count(value) }))
+    .sort((a, b) => Number(a.value === 'unknown') - Number(b.value === 'unknown') || b.count - a.count || a.label.localeCompare(b.label))
+}
 
 /** Midnight UTC this many months ago, as finish dates are kept. The 31st falls back to a shorter month's last day. */
 function monthsBefore(now: number, months: number) {
@@ -97,15 +164,13 @@ export function filterBooks(books: Book[], { q, format, rating, genre, review, f
   const since = finished && monthsBefore(now, FINISHED_WITHIN[finished].months)
   const words = q?.trim().toLowerCase().split(/\s+/).filter(Boolean) ?? []
   return books.filter(b => {
-    if (format && b.format !== format) return false
-    if (genre && !b.genres.includes(genre)) return false
+    if (!picked(format, [b.format]) || !picked(genre, b.genres)) return false
     if (review && b.reviewed !== (review === 'written')) return false
     // Any time through counts, so a book finished in spring and being read again now is still one finished.
     if (since && !b.readings.some(r => r.finishedAt && r.finishedAt >= since)) return false
-    if (gender && (b.authorGender ?? 'unknown') !== gender) return false
+    if (!picked(gender, [b.authorGender ?? 'unknown']) || !picked(country, [b.authorCountry ?? 'unknown'])) return false
     if (bipoc && yesNo(b.authorBipoc) !== bipoc) return false
     if (lgbtq && yesNo(b.authorLgbtq) !== lgbtq) return false
-    if (country && (b.authorCountry ?? 'unknown') !== country) return false
     if (rating === 'none' ? b.rating !== null : rating && (b.rating ?? 0) < Number(rating)) return false
     if (!words.length) return true
     const text = `${b.title} ${b.author} ${b.genres.join(' ')}`.toLowerCase()
@@ -118,8 +183,6 @@ const bands = (value: number | null, steps: [number, string][], last: string) =>
   const index = steps.findIndex(([under]) => value < under)
   return index < 0 ? { label: last, order: steps.length } : { label: steps[index][1], order: index }
 }
-const FORMATS: Record<string, string> = { print: 'Print', ebook: 'Ebook', audio: 'Audiobook' }
-
 type Bucket = { label: string; order: number | string } | null
 const GROUPS = {
   month: {
@@ -182,10 +245,6 @@ export function groupBooks(books: Book[], group: GroupId) {
   return unknown.length ? [...rows, { label: 'Not known', order: '', books: unknown }] : rows
 }
 
-export const genresIn = (books: Book[]) => [...new Set(books.flatMap(b => b.genres))].sort((a, b) => a.localeCompare(b))
-
-export const countriesIn = (books: Book[]) => [...new Set(books.flatMap(b => b.authorCountry ?? []))].sort((a, b) => a.localeCompare(b))
-
 const sortIds = Object.keys(SORTS) as [SortId, ...SortId[]]
 const groupIds = Object.keys(GROUPS) as [GroupId, ...GroupId[]]
 
@@ -197,11 +256,11 @@ export const shelfSearch = z.object({
   format: caught(z.string()),
   rating: caught(z.string()),
   genre: caught(z.string()),
-  review: caught(z.enum(['none', 'written'])),
-  finished: caught(z.enum(Object.keys(FINISHED_WITHIN) as [FinishedWithin, ...FinishedWithin[]])),
-  gender: caught(z.enum(Object.keys(GENDERS) as [Gender, ...Gender[]])),
-  bipoc: caught(z.enum(YES_NO)),
-  lgbtq: caught(z.enum(YES_NO)),
+  review: caught(z.enum(['none', 'written', ''])),
+  finished: caught(z.enum([...Object.keys(FINISHED_WITHIN) as FinishedWithin[], ''])),
+  gender: caught(z.string()),
+  bipoc: caught(z.enum([...YES_NO, ''])),
+  lgbtq: caught(z.enum([...YES_NO, ''])),
   country: caught(z.string()),
   view: caught(z.enum(['catalog', 'table'])),
   group: caught(z.enum([...groupIds, 'none'])),
@@ -226,3 +285,17 @@ export function parseSaved(filter: string): Saved {
 /** What's in the URL overrides what was saved, so a smart shelf can still be re-sorted or searched. */
 export const mergeSearch = (saved: ShelfSearch, search: ShelfSearch): ShelfSearch =>
   ({ ...saved, ...Object.fromEntries(Object.entries(search).filter(([, v]) => v !== undefined)) })
+
+/**
+ * A change to a saved shelf's search, as its URL must say it. Taking off something that was saved leaves an empty value
+ * behind, because a missing one would fall back to what was saved.
+ */
+export function overSaved(saved: ShelfSearch, patch: Partial<ShelfSearch>): Partial<ShelfSearch> {
+  const next: Partial<ShelfSearch> = { ...patch }
+  for (const key of ['q', ...FILTER_KEYS] as const) if (key in patch && !patch[key] && saved[key]) next[key] = ''
+  if (patch.sort && !patch.dir && saved.dir) next.dir = SORTS[patch.sort].dir
+  return next
+}
+
+/** A search without its empty values, for carrying to a shelf where nothing was saved to outrank. */
+export const withoutEmpty = (search: ShelfSearch): ShelfSearch => Object.fromEntries(Object.entries(search).filter(([, v]) => v !== ''))

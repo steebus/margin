@@ -134,9 +134,9 @@ p a { color: inherit; text-underline-offset: 3px; }
 }
 
 @media (hover: hover) {
-  .btn:not(.btn-solid):not(:disabled):hover, .action:hover, .segments button:not([aria-pressed='true']):hover,
+  .btn:not(.btn-solid):not(:disabled):not([aria-expanded='true']):hover, .action:not([aria-expanded='true']):hover, .segments button:not([aria-pressed='true']):hover,
   .tabs a:not([aria-current]):hover, .strip-card:hover, .cell:not(.cell-static):hover { background: var(--soft); }
-  .btn-solid:not(:disabled):hover { opacity: 0.85; }
+  .btn-solid:not(:disabled):hover, .btn[aria-expanded='true']:hover, .action[aria-expanded='true']:hover { opacity: 0.85; }
 }
 .btn:not(:disabled):active, .action:active, .segments button:active, .strip-card:active, .cell:not(.cell-static):active {
   transform: translateY(1px);
@@ -1085,6 +1085,70 @@ td a { display: inline-flex; align-items: center; min-height: 44px; color: inher
 .tools-view[aria-expanded='true'] { background: var(--ink); color: var(--paper); }
 .tools-badge { display: grid; place-items: center; min-width: 22px; height: 22px; padding-inline: 4px; border-radius: 11px; background: var(--rule); color: var(--cover-ink); font: 400 0.9375rem/1 var(--head); }
 .tools-panel { display: grid; gap: 12px; padding: 12px; border: var(--line) solid var(--ink); border-radius: 3px; }
+
+/* ---------- Filters: chips that say what they do, and the panel they're made in ---------- */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filter-add, .filter-chip { min-height: 44px; border: var(--line) solid var(--ink); border-radius: 3px; }
+.filter-add { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 10px; border-style: dashed; background: none; color: var(--ink); font: 400 1.125rem/1 var(--head); letter-spacing: 0.02em; text-transform: uppercase; cursor: pointer; }
+.filter-add svg { width: 18px; height: 18px; }
+.filter-chip { display: inline-flex; align-items: stretch; max-width: 100%; transform-origin: 14px 0; }
+.filter-chip[data-landed] { animation: tag-swing 0.7s ease-out both; }
+.filter-chip button { border: 0; background: none; color: var(--ink); cursor: pointer; }
+.filter-chip-edit { min-width: 0; padding: 6px 4px 6px 10px; font: 400 1.0625rem/1.2 var(--book); text-align: left; }
+.filter-chip-name { margin-right: 4px; font: 400 1.125rem/1 var(--head); letter-spacing: 0.02em; text-transform: uppercase; }
+.filter-chip-off { display: grid; flex: none; place-items: center; width: 40px; padding: 0; }
+.filter-chip-off svg { width: 16px; height: 16px; }
+.filter-clear { min-height: 44px; }
+.filter-add[data-anchor], .filter-chip[data-anchor] { anchor-name: --filter-from; background: var(--soft); }
+
+.filter-head { display: flex; align-items: center; gap: 4px; }
+.filter-title { flex: 1; font: 400 1.5rem/1 var(--head); letter-spacing: 0.015em; text-transform: uppercase; }
+.filter-close { display: grid; place-items: center; width: 48px; height: 48px; margin: -8px 0; border: 0; border-radius: 3px; background: none; color: var(--ink); cursor: pointer; }
+.filter-close:first-child { margin-left: -12px; }
+.filter-close:last-child { margin-right: -12px; }
+.filter-close svg { width: 22px; height: 22px; }
+.filter-group { padding-bottom: 4px; border-bottom: var(--line) solid var(--ink); font: 400 1rem/1 var(--head); letter-spacing: 0.03em; text-transform: uppercase; }
+.filter-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 4px 6px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.filter-row > svg { flex: none; width: 20px; height: 20px; }
+.filter-note { flex: 1; min-width: 0; font-size: 0.9375rem; font-variant-numeric: lining-nums tabular-nums; text-align: right; opacity: 0.8; }
+.filter-tick { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border: var(--line) solid var(--ink); border-radius: 50%; }
+.filter-tick[data-many] { border-radius: 3px; }
+.filter-tick svg { width: 14px; height: 14px; }
+[aria-pressed='true'] > .filter-tick { background: var(--ink); color: var(--paper); }
+.filter-row[aria-pressed='true'] > span:nth-child(2) { font-weight: 600; }
+.filter-small { font-size: 0.9375rem; }
+.filter-done { position: sticky; bottom: 0; }
+/* A list to type into keeps one height, so it doesn't jump about under the finger as it narrows. */
+.sheet-body[data-findable] { grid-template-rows: auto auto auto minmax(0, 1fr); height: calc(100dvh - 24px); }
+.sheet-body[data-findable] .filter-answers { overflow-y: auto; overscroll-behavior: contain; }
+@media (hover: hover) {
+  .filter-add:hover, .filter-chip button:hover, .filter-row:hover, .filter-close:hover { background: var(--soft); }
+}
+/* With room, and a browser that can hang one thing off another, the sheet is a panel under the button that opened it.
+   Browsers that can't keep the sheet. */
+@media (min-width: 700px) {
+  @supports (position-area: block-end) {
+    .filter-sheet {
+      position-anchor: --filter-from;
+      position-area: block-end span-inline-end;
+      position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+      width: 340px;
+      /* Never taller than the room beside its button, so it can't cover it. A long list with too little room below flips above. */
+      max-height: calc(100% - 12px);
+      margin: 6px 0;
+    }
+    .filter-sheet[open] { display: grid; grid-template-rows: minmax(0, 1fr); }
+    .filter-sheet:has([data-findable]) { min-height: 240px; }
+    .filter-sheet::backdrop { background: transparent; }
+    .filter-sheet, .filter-sheet[open] { transition-duration: 140ms; }
+    .filter-sheet { translate: 0 -8px; }
+    .filter-sheet[open] { translate: 0 0; }
+    @starting-style { .filter-sheet[open] { translate: 0 -8px; } }
+    .filter-sheet .sheet-body { gap: 10px; max-height: min(560px, 100%); padding: 14px; border-bottom: var(--line) solid var(--ink); border-radius: 3px; }
+    .filter-sheet .sheet-body[data-findable] { height: 460px; }
+    .filter-sheet .filter-row { min-height: 40px; }
+  }
+}
 
 /* ---------- Notes you can open ---------- */
 button.back { justify-self: start; padding: 0; border: 0; background: none; cursor: pointer; }

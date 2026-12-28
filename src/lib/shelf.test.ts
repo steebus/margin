@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Book } from './books'
-import { countFilters, dateOf, daysToRead, filterBooks, groupBooks, isNarrowed, mergeSearch, parseSaved, savedFilter, sortBooks } from './shelf'
+import { activeFilters, dateOf, daysToRead, describeFilter, filterBooks, filterOptions, formatPick, groupBooks, isNarrowed, mergeSearch, NO_FILTERS, overSaved, parsePick, parseSaved, savedFilter, shelfSearch, sortBooks, withoutEmpty } from './shelf'
 
 const day = (text: string) => Date.parse(text)
 const book = (over: Partial<Book>) => ({
@@ -79,8 +79,9 @@ test('author details filter on what Hardcover records, and unknown is never a no
   expect(titles({ country: 'unknown' })).toEqual(['Unknown'])
 })
 
-test('every filter counts towards the badge, and the search words narrow without counting', () => {
-  expect(countFilters({ q: 'x', review: 'none', finished: '12m', lgbtq: 'yes' })).toBe(3)
+test('the search words narrow without being a filter, and an emptied filter is off', () => {
+  expect(activeFilters({ q: 'x', review: 'none', finished: '12m', lgbtq: 'yes', genre: '' })).toEqual(['finished', 'review', 'lgbtq'])
+  expect(isNarrowed({ q: '', genre: '' })).toBe(false)
   expect(isNarrowed({ q: 'x' })).toBe(true)
   expect(isNarrowed({})).toBe(false)
 })
@@ -112,4 +113,51 @@ test('a smart shelf keeps its filter and status, and the URL can still override 
   expect(parseSaved(savedFilter({ review: 'none', finished: '12m', bipoc: 'yes' }, 'read'))).toMatchObject({ review: 'none', finished: '12m', bipoc: 'yes', status: 'read' })
   expect(parseSaved('not json')).toEqual({})
   expect(parseSaved('{"sort":"nonsense","status":"nonsense"}')).toEqual({ sort: undefined, status: undefined })
+})
+
+test('a filter can take several answers, or everything but them', () => {
+  const books = [
+    book({ title: 'Both', genres: ['Horror', 'Fantasy'], authorCountry: 'Japan' }),
+    book({ title: 'Horror', genres: ['Horror'], authorCountry: 'Nigeria' }),
+    book({ title: 'Poetry', genres: ['Poetry'] }),
+    book({ title: 'None' }),
+  ]
+  const titles = (f: Parameters<typeof filterBooks>[1]) => filterBooks(books, f).map(b => b.title)
+  expect(titles({ genre: 'Fantasy|Poetry' })).toEqual(['Both', 'Poetry'])
+  expect(titles({ genre: '!Horror' })).toEqual(['Poetry', 'None'])
+  expect(titles({ country: '!Japan|unknown' })).toEqual(['Horror'])
+  expect(titles({ genre: '!' })).toHaveLength(4)
+  for (const raw of ['Horror', 'Horror|Fantasy', '!Horror']) expect(formatPick(parsePick(raw))).toBe(raw)
+  expect(formatPick({ not: true, values: [] })).toBeUndefined()
+})
+
+test('a filter says itself in words', () => {
+  expect(describeFilter('finished', '12m')).toBe('Last 12 months')
+  expect(describeFilter('genre', 'Horror|Fantasy')).toBe('Horror or Fantasy')
+  expect(describeFilter('genre', '!A|B|C|D')).toBe('not A, B and 2 more')
+  expect(describeFilter('country', 'unknown')).toBe('Not recorded')
+})
+
+test('answers count the books each would leave under the other filters, commonest first', () => {
+  const books = [
+    book({ genres: ['Horror'], rating: 5 }), book({ genres: ['Poetry'], rating: 5, authorCountry: 'Japan' }),
+    book({ genres: ['Poetry'], rating: 5 }), book({ genres: ['Horror'], rating: 1 }),
+  ]
+  const options = (key: 'genre' | 'country', f = {}) => filterOptions(books, f, key).map(o => [o.label, o.count])
+  // The genre already chosen doesn't narrow its own list.
+  expect(options('genre', { rating: '4', genre: 'Horror' })).toEqual([['Poetry', 2], ['Horror', 1]])
+  expect(options('genre', { genre: 'Gone' })).toContainEqual(['Gone', 0])
+  expect(options('country')).toEqual([['Japan', 1], ['Not recorded', 3]])
+})
+
+test('a filter can be taken off a saved shelf, through the URL and back', () => {
+  const saved = parseSaved(savedFilter({ genre: 'Horror', finished: '12m', sort: 'title', dir: 'desc' }, 'read'))
+  const off = shelfSearch.parse(overSaved(saved, { genre: undefined, finished: undefined, rating: undefined }))
+  expect(off).toMatchObject({ genre: '', finished: '' })
+  expect(off.rating).toBeUndefined()
+  expect(activeFilters(mergeSearch(saved, off))).toEqual([])
+  expect(activeFilters(mergeSearch(saved, shelfSearch.parse(overSaved(saved, NO_FILTERS))))).toEqual([])
+  // A new sort starts in its own order, not the saved one's.
+  expect(overSaved(saved, { sort: 'author', dir: undefined })).toEqual({ sort: 'author', dir: 'asc' })
+  expect(withoutEmpty(off)).not.toHaveProperty('genre')
 })

@@ -4,7 +4,7 @@ import { useQuery } from 'convex-helpers/react/cache/hooks'
 import { ArrowLeft, ChartColumn, Layers, Plus } from 'lucide-react'
 import { api } from '../../../convex/_generated/api'
 import { useBooks } from '../../lib/offline'
-import { filterBooks, groupBooks, isNarrowed, mergeSearch, NO_FILTERS, parseSaved, SHELVES, sortBooks, type GroupId, type ShelfSearch } from '../../lib/shelf'
+import { filterBooks, groupBooks, isNarrowed, mergeSearch, NO_FILTERS, overSaved, parseSaved, SHELVES, sortBooks, withoutEmpty, type GroupId, type ShelfSearch } from '../../lib/shelf'
 import { BookTable, Catalog, type Size } from './BookList'
 import { ReadingStrip } from './ReadingStrip'
 import { SaveView } from './SaveView'
@@ -125,7 +125,7 @@ export function Shelf() {
   const search = saved ? mergeSearch(saved, url) : url
   const shelf = status ?? list
   const label = status?.label ?? list?.name ?? ''
-  const onChange = (patch: Partial<ShelfSearch>) => navigate({ search: prev => ({ ...prev, ...patch }), replace: true })
+  const onChange = (patch: Partial<ShelfSearch>) => navigate({ search: prev => ({ ...prev, ...(saved ? overSaved(saved, patch) : patch) }), replace: true })
 
   if (!shelf && lists === undefined) return <Opening what="your shelf" />
   if (!shelf) {
@@ -144,7 +144,7 @@ export function Shelf() {
   ))
   const shown = sortBooks(filterBooks(here, search), search.sort, search.dir)
   const group: GroupId | 'none' = search.group ?? (status?.status === 'read' ? 'year' : 'none')
-  const { group: _group, ...shared } = url
+  const { group: _group, ...shared } = withoutEmpty(url)
 
   return (
     <div className="stack shelves">
