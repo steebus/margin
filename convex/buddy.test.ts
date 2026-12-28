@@ -27,7 +27,7 @@ const GUIDE = { knownness: 'well', structure: [{ label: 'Part One', percent: 0 }
 const guideReply = () => sse(message(['Researched.\n```json\n', JSON.stringify(GUIDE), '\n```']))
 /** The buddy's requests only. The guide's research goes to a different model. */
 const chats = (bodies: Body[]) => bodies.filter(b => !researching(b))
-const fakeClaude = (answer: () => Response, guide: () => Response = guideReply) => {
+const fakeClaude = (answer: () => Response, guide: () => Response | Promise<Response> = guideReply) => {
   const bodies: Body[] = []
   vi.stubGlobal('fetch', vi.fn(async (_url: string, init: { body: string }) => {
     const body = JSON.parse(init.body) as Body
@@ -54,6 +54,17 @@ const setup = async (read: Record<string, unknown> = {}) => {
   return { t, as, userId, readId }
 }
 const settle = (t: { finishAllScheduledFunctions: (fn: () => void) => Promise<void> }) => t.finishAllScheduledFunctions(vi.runAllTimers)
+/**
+ * Starts what's due and lets it finish with the clock held. `settle` runs every timer while it waits, so on a slow
+ * machine ten minutes pass before the guide's stand-in has answered: the buddy stops waiting, and its request times out.
+ */
+const finishDue = async (t: { finishInProgressScheduledFunctions: () => Promise<void> }) => {
+  vi.advanceTimersByTime(1)
+  await t.finishInProgressScheduledFunctions()
+}
+
+// Taken before the clock is faked, for a stand-in that is really slow.
+const realSetTimeout = setTimeout
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -190,10 +201,13 @@ test('only finished turns with words count as conversation, and it always opens 
 })
 
 test('the first reply waits for the guide, which reaches the model already cut at the reader\'s place', async () => {
-  const bodies = fakeClaude(() => sse(message(['So far?'])))
+  // The guide takes a moment, so the reply really has to wait for it.
+  const bodies = fakeClaude(() => sse(message(['So far?'])), () => new Promise(resolve => realSetTimeout(() => resolve(guideReply()), 200)))
   const { t, as, readId } = await setup()
   await as.mutation(api.guides.request, { readId, depth: 'light' })
   await as.mutation(api.buddy.start, { readId })
+  await finishDue(t)
+  expect(chats(bodies)).toHaveLength(0)
   await settle(t)
   const research = bodies.filter(researching)
   expect(research).toHaveLength(1)
@@ -214,7 +228,7 @@ test('the first reply waits for the guide, which reaches the model already cut a
   // Going deeper researches it again on the most capable model, once, and the light guide serves until it's ready.
   await as.mutation(api.guides.request, { readId, depth: 'deep' })
   await as.mutation(api.guides.request, { readId, depth: 'deep' })
-  await settle(t)
+  await finishDue(t)
   expect(bodies.filter(researching).map(b => b.model)).toEqual(['claude-sonnet-5-5', 'claude-opus-5-5'])
   expect((await as.query(api.buddy.thread, { readId }))!.guide).toEqual({ depth: 'deep', state: 'ready' })
   await as.mutation(api.guides.request, { readId, depth: 'light' })
